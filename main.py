@@ -1,26 +1,32 @@
 #!/usr/bin/env python3
-"""Write the entry image to /output/entry.png.
-
-The image bytes are stored beside this file as entry.png.b64.
-This program uses no network access.
-"""
+"""Decode the bundled picture and place it where the harness looks for it."""
 
 import base64
-from pathlib import Path
+import os
 
-HERE = Path(__file__).resolve().parent
-DEST = Path("/output/entry.png")
-PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_BUNDLED = os.path.join(_HERE, "entry.png.b64")
+_TARGET = "/output/entry.png"
+_MAGIC = bytes((0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A))
 
 
-def main():
-    text = (HERE / "entry.png.b64").read_text(encoding="ascii").strip()
-    data = base64.b64decode(text)
-    if not data.startswith(PNG_SIGNATURE):
-        raise ValueError("stored image is not a PNG")
-    DEST.parent.mkdir(parents=True, exist_ok=True)
-    DEST.write_bytes(data)
+def _load_payload():
+    with open(_BUNDLED, "r", encoding="ascii") as handle:
+        encoded = handle.read().strip()
+    payload = base64.b64decode(encoded, validate=True)
+    if not payload:
+        raise ValueError("the bundled payload is empty")
+    if not payload.startswith(_MAGIC):
+        raise ValueError("the bundled payload is not a PNG image")
+    return payload
+
+
+def run():
+    payload = _load_payload()
+    os.makedirs(os.path.dirname(_TARGET), exist_ok=True)
+    with open(_TARGET, "wb") as handle:
+        handle.write(payload)
 
 
 if __name__ == "__main__":
-    main()
+    run()
